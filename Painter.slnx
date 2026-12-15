@@ -1,0 +1,7 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Painter.Core/Painter.Core.csproj" />
+    <Project Path="src/Painter.CLI/Painter.CLI.csproj" />
+    <Project Path="src/Painter.WPF/Painter.WPF.csproj" />
+  </Folder>
+</Solution>

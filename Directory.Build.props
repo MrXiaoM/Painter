@@ -1,0 +1,12 @@
+<Project>
+  <PropertyGroup>
+    <PainterFramework>net10.0</PainterFramework>
+    <TargetFramework>$(PainterFramework)</TargetFramework>
+    <RootNamespace>Painter</RootNamespace>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <DebugType>embedded</DebugType>
+    <Deterministic>true</Deterministic>
+    <SelfContained>false</SelfContained>
+  </PropertyGroup>
+</Project>
