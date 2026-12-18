@@ -167,7 +167,7 @@ UTF-8，字段区分大小写。实时会话另用 `Agent.md` 的格式。
 |`Marks`|按回放顺序保存。每笔指定 `Layer`，可加 `Phase`、`Tag`。|
 |`Tool`|`stroke` 画线、`erase` 擦除、`block` 铺块、`fill` 本层填充、`clear` 清空本层。|
 |`Points`|画布内像素 `X`、`Y`，`Pressure` 为 `(0,1]`。铺块至少 3 点，清空也传一个点。|
-|`Color`、`Shade`|十进制 RGB 整数。渐变加末色 `Shade` 和角度 `Angle`。|
+|`Color`、`Shade`|十进制 RGB 整数。默认只设 `Color`，省略 `Shade`；软色用低硬度、低流量的 `stroke` 分次叠涂。仅在确需线性渐变的 `block` 上指定末色 `Shade` 和角度 `Angle`。|
 |`Brush`|每笔保存参数，不靠名称重新查表。`Size` 直径 1～300，`Spacing` 间距 0.04～2，`Flow` 与 `Opacity` 为 `(0,1]`，`Hardness` 与 `Grain` 为 0～1，`Taper` 收锋 0～0.5。|
 |`Brush.Shape`|`round` 圆形、`square` 方形、`diamond` 菱形、`bristle` 毛刷、`spray` 喷点。默认 `round`。|
 |`Brush.Aspect`、`Brush.Rotation`|短轴与长轴之比 0.1～1，顺时针旋转角度。默认 1 和 0。|
