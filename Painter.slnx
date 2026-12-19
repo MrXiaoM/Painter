@@ -1,5 +1,8 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/Facial.Core/Facial.Core.csproj" />
+    <Project Path="src/Facial.CLI/Facial.CLI.csproj" />
+    <Project Path="src/Facial.WPF/Facial.WPF.csproj" />
     <Project Path="src/Painter.Core/Painter.Core.csproj" />
     <Project Path="src/Painter.CLI/Painter.CLI.csproj" />
     <Project Path="src/Painter.WPF/Painter.WPF.csproj" />

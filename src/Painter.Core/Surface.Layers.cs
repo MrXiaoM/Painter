@@ -115,6 +115,61 @@ public sealed partial class Surface
         return new(width, height, pixels);
     }
 
+    // 提取实际可见的最小矩形，用于分层动画。与 LayerImage 不同，这里保留背景纸。
+    public (Region Bounds, Raster Image)? CutLayer(int id, CancellationToken token = default)
+    {
+        double opacity = project.Opacity(id);
+        if (project.Hidden.Contains(id) || opacity <= 0 || id != paper && layers[id] == null)
+        {
+            return null;
+        }
+        int left = 0, right = width - 1, top = 0, bottom = height - 1;
+        if (id != paper)
+        {
+            left = width;
+            top = height;
+            right = bottom = -1;
+            for (int start = 0; start < Pixels.Length; start += Plane.Page)
+            {
+                token.ThrowIfCancellationRequested();
+                if (!layers[id].HasPage(start / Plane.Page))
+                {
+                    continue;
+                }
+                int end = Math.Min(start + Plane.Page, Pixels.Length);
+                for (int i = start; i < end; i++)
+                {
+                    if ((layers[id][i] >>> 24) == 0)
+                    {
+                        continue;
+                    }
+                    int x = i % width, y = i / width;
+                    left = Math.Min(left, x);
+                    top = Math.Min(top, y);
+                    right = Math.Max(right, x);
+                    bottom = Math.Max(bottom, y);
+                }
+            }
+            if (right < left)
+            {
+                return null;
+            }
+        }
+        int w = right - left + 1, h = bottom - top + 1;
+        var crop = new int[w * h];
+        for (int y = 0; y < h; y++)
+        {
+            token.ThrowIfCancellationRequested();
+            int row = (y + top) * width + left;
+            for (int x = 0; x < w; x++)
+            {
+                int pixel = LayerPixel(id, row + x);
+                crop[y * w + x] = opacity == 1 ? pixel : WithOpacity(pixel, opacity);
+            }
+        }
+        return (new Region(left, top, w, h), new Raster(w, h, crop));
+    }
+
     public Raster Thumbnail(int id, int size = 48)
     {
         double factor = (double)size / Math.Max(width, height);

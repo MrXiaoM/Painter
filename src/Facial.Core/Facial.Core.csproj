@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Facial</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Painter.Core/Painter.Core.csproj" />
+    <EmbeddedResource Include="Assets/*.facial;Assets/*.paintjson" LogicalName="Assets.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Tracking/*.py;Tracking/pyproject.toml;Tracking/uv.lock" LogicalName="Tracking.%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

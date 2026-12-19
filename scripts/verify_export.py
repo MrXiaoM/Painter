@@ -10,6 +10,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 OUT = HERE.parent / 'out'
+PAINTER = OUT / 'Painter'
 
 
 def read_png(path):
@@ -124,9 +125,9 @@ def verify(program, folder):
 def main():
     programs = [Path(p).resolve() for p in sys.argv[1:]]
     if not programs:
-        programs = [OUT / 'Painter.CLI.dll']
+        programs = [PAINTER / 'Painter.CLI.dll']
         if os.name == 'nt':
-            programs.extend([OUT / 'Painter.CLI.exe', OUT / 'Painter.exe'])
+            programs.extend([PAINTER / 'Painter.CLI.exe', PAINTER / 'Painter.exe'])
     work = HERE / 'work'
     work.mkdir(exist_ok=True)
     results = []

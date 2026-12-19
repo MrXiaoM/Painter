@@ -13,7 +13,7 @@ public partial class Studio
 
     static void InstallDocuments()
     {
-        foreach (var name in new[] { "Agent.md", "临摹手册.md", "CLI.md" })
+        foreach (var name in new[] { "Agent.md", "临摹手册.md", "CLI.md", "Facial.md" })
         {
             using var resource = typeof(Studio).Assembly.GetManifestResourceStream(name)
                 ?? throw new InvalidDataException($"未嵌入使用文档：{name}");

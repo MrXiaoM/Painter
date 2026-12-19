@@ -1,0 +1,172 @@
+<Window x:Class="Facial.Views.Studio" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:Facial.Views"
+        Title="Facial" Width="1120" Height="750" MinWidth="920" MinHeight="610"
+        Background="#F2F4F7" FontFamily="Microsoft YaHei UI" FontSize="13" Foreground="#172632"
+        WindowStartupLocation="CenterScreen" UseLayoutRounding="True">
+    <Window.Resources>
+        <Style TargetType="Button">
+            <Setter Property="Padding" Value="11,5"/>
+            <Setter Property="Margin" Value="3"/>
+            <Setter Property="Background" Value="White"/>
+            <Setter Property="BorderBrush" Value="#C6CFD7"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+        <Style TargetType="CheckBox">
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Margin" Value="8,0"/>
+        </Style>
+        <Style x:Key="Label" TargetType="TextBlock">
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Margin" Value="4,12,4,6"/>
+        </Style>
+    </Window.Resources>
+    <DockPanel Background="#F2F4F7">
+        <Menu DockPanel.Dock="Top" Background="White" Padding="5,3">
+            <MenuItem Header="文件(_F)">
+                <MenuItem Header="打开 Facial 工程…" Click="OpenProject"/>
+                <MenuItem Header="另存当前工程…" Click="SaveProject"/>
+                <MenuItem Header="转换 Painter 画稿为草稿…" Click="ConvertDrawing"/>
+                <MenuItem Header="使用示例角色" Click="ExampleClick"/>
+                <Separator/>
+                <MenuItem Header="导出示例角色…" Click="ExportExample"/>
+                <MenuItem Header="导出口型参考稿…" Click="ExportMouths"/>
+                <MenuItem Header="导出当前画面…" Click="ExportFrame"/>
+                <Separator/>
+                <MenuItem Header="退出" Click="ExitClick"/>
+            </MenuItem>
+            <MenuItem Header="角色(_R)">
+                <MenuItem Header="部件绑定…" Click="BindClick"/>
+                <MenuItem Header="检查工程…" Click="CheckProject"/>
+                <MenuItem Header="读取绑定…" Click="OpenRig"/>
+                <MenuItem Header="保存绑定…" Click="SaveRig"/>
+                <Separator/>
+                <MenuItem Header="载入九宫格口型…" Click="OpenAtlas"/>
+                <MenuItem Header="导出工程口型稿…" Click="SaveAtlas"/>
+                <MenuItem Header="卸下口型稿，保留原嘴" Click="ClearAtlas"/>
+            </MenuItem>
+            <MenuItem Header="面捕(_T)">
+                <MenuItem Header="安装或修复面捕组件…" Click="SetupClick"/>
+                <MenuItem Header="重置校准" Click="ResetCalibration"/>
+            </MenuItem>
+            <MenuItem Header="帮助(_H)" Click="HelpClick"/>
+        </Menu>
+        <Border DockPanel.Dock="Top" Background="White" BorderBrush="#D3DAE1" BorderThickness="0,0,0,1" Padding="8,4,8,8">
+            <DockPanel LastChildFill="False">
+                <StackPanel Orientation="Horizontal" x:Name="Sources">
+                    <Button Content="打开工程" Click="OpenProject"/>
+                    <Button Content="部件绑定" Click="BindClick"/>
+                    <Separator Style="{StaticResource {x:Static ToolBar.SeparatorStyleKey}}" Margin="9,4"/>
+                    <Button Content="预设" Click="PresetsClick"/>
+                    <Button Content="本地视频…" Click="VideoClick"/>
+                    <Button Content="启动摄像头" Click="CameraClick"/>
+                    <ComboBox x:Name="CameraIndex" IsEditable="True" Width="52" Height="28" Margin="2,0" ToolTip="摄像头设备编号，从 0 开始"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+                    <CheckBox x:Name="Mirror" Content="左右翻转" Click="RefreshClick" ToolTip="只翻转面捕参数，不反转角色贴图或输入画面"/>
+                    <CheckBox x:Name="CloseUp" Content="面部特写" Click="ChangeFraming"/>
+                    <Button x:Name="StopButton" Content="停止" Click="StopClick" IsEnabled="False"/>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+        <StatusBar DockPanel.Dock="Bottom" Background="White" Padding="8,3">
+            <StatusBarItem HorizontalContentAlignment="Stretch">
+                <TextBlock x:Name="Status" Text="准备角色…" MaxWidth="630" TextTrimming="CharacterEllipsis"/>
+            </StatusBarItem>
+            <Separator/>
+            <StatusBarItem><TextBlock x:Name="Performance" Foreground="#146E69"/></StatusBarItem>
+        </StatusBar>
+        <Border DockPanel.Dock="Bottom" Padding="10,5,10,10">
+            <DockPanel LastChildFill="False">
+                <Button Content="校准中性脸" Click="CalibrateClick" x:Name="Calibrate" IsEnabled="False"/>
+                <Button Content="全画面跟踪" Click="ResetRegion" x:Name="FullFrame" IsEnabled="False"/>
+                <TextBlock VerticalAlignment="Center" Text="平滑" Margin="14,0,6,0"/>
+                <Slider x:Name="Smooth" Minimum="0" Maximum="150" Value="35" Width="92" VerticalAlignment="Center"/>
+                <TextBlock Width="62" Text="{Binding ElementName=Smooth, Path=Value, StringFormat={}{0:0} ms}" Margin="5,0" VerticalAlignment="Center"/>
+                <TextBlock Text="输入长边" VerticalAlignment="Center"/>
+                <ComboBox x:Name="Resolution" Width="68" Height="27" Margin="6,0" ToolTip="下一次启动采集时应用"/>
+                <Button DockPanel.Dock="Right" Content="检查工程" Click="CheckProject"/>
+                <TextBlock DockPanel.Dock="Right" x:Name="MouthLabel" VerticalAlignment="Center" Margin="8,0"/>
+            </DockPanel>
+        </Border>
+        <Grid Margin="12,12,12,6">
+            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="12"/><ColumnDefinition/></Grid.ColumnDefinitions>
+            <Border Background="White" BorderBrush="#D7DFE5" BorderThickness="1" CornerRadius="5">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Top" x:Name="InputTitle" Margin="16,12" FontSize="15" FontWeight="SemiBold" Text="预设"/>
+                    <Grid>
+                        <ScrollViewer x:Name="Library" VerticalScrollBarVisibility="Auto" Padding="12,0,12,12">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource Label}" Text="表情"/>
+                                <UniformGrid x:Name="Expressions" Columns="3"/>
+                                <TextBlock Style="{StaticResource Label}" Text="动作"/>
+                                <UniformGrid x:Name="Actions" Columns="4"/>
+                                <DockPanel LastChildFill="False" Margin="0,7,0,1">
+                                    <TextBlock Style="{StaticResource Label}" Text="口型"/>
+                                    <Button DockPanel.Dock="Right" Content="导出参考…" Click="ExportMouths"/>
+                                    <ComboBox DockPanel.Dock="Right" x:Name="StyleChoice" Width="76" Height="27" Margin="4,0" ToolTip="只选择导出参考稿的风格，不修改角色"/>
+                                    <Button DockPanel.Dock="Right" Content="载入口型…" Click="OpenAtlas"/>
+                                </DockPanel>
+                                <UniformGrid x:Name="Mouths" Columns="3"/>
+                            </StackPanel>
+                        </ScrollViewer>
+                        <DockPanel x:Name="Feed" Visibility="Collapsed">
+                            <DockPanel x:Name="Transport" DockPanel.Dock="Bottom" Margin="9,4">
+                                <Button x:Name="PlayPause" Content="暂停" Click="PauseClick"/>
+                                <TextBlock x:Name="Position" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="6,0"/>
+                                <Slider x:Name="SeekBar" Maximum="1" VerticalAlignment="Center" IsMoveToPointEnabled="True"
+                                        PreviewMouseLeftButtonDown="BeginSeek" PreviewMouseLeftButtonUp="EndSeek"/>
+                            </DockPanel>
+                            <DockPanel DockPanel.Dock="Bottom" Margin="9,3">
+                                <Button DockPanel.Dock="Right" Padding="6,2" Click="ResetInputZoom" ToolTip="复位视频缩放，不改变跟踪选区"
+                                        Content="{Binding ElementName=InputZoom, Path=Zoom}" ContentStringFormat="{}{0:P0}"/>
+                                <TextBlock VerticalAlignment="Center" Text="左键框选，双击取消选区，Ctrl+滚轮缩放" Foreground="#47616D"/>
+                            </DockPanel>
+                            <local:ZoomPane x:Name="InputZoom" Background="#16232F">
+                                <Grid>
+                                <Viewbox Stretch="Uniform">
+                                    <Grid x:Name="InputPlane" Width="640" Height="480" Background="Transparent" Cursor="Cross"
+                                          MouseLeftButtonDown="SelectStart" MouseMove="SelectMove" MouseLeftButtonUp="SelectEnd">
+                                        <Image x:Name="Preview" Stretch="Fill"/>
+                                        <Canvas IsHitTestVisible="False">
+                                            <Rectangle x:Name="FaceBox" Stroke="#59FFAC" StrokeThickness="3" Visibility="Collapsed"/>
+                                            <Rectangle x:Name="RoiBox" Stroke="#FFCB64" StrokeThickness="3" Visibility="Collapsed" StrokeDashArray="4,2"/>
+                                        </Canvas>
+                                    </Grid>
+                                </Viewbox>
+                                </Grid>
+                            </local:ZoomPane>
+                        </DockPanel>
+                    </Grid>
+                </DockPanel>
+            </Border>
+            <Border Grid.Column="2" Background="White" BorderBrush="#D7DFE5" BorderThickness="1" CornerRadius="5">
+                <DockPanel>
+                    <DockPanel DockPanel.Dock="Top" Margin="14,7,8,7">
+                        <Button DockPanel.Dock="Right" Padding="6,2" Click="ResetStageZoom" ToolTip="Ctrl+滚轮缩放，拖动平移，单击此处或双击画面复位"
+                                Content="{Binding ElementName=StageZoom, Path=Zoom}" ContentStringFormat="{}{0:P0}"/>
+                        <CheckBox x:Name="Bones" DockPanel.Dock="Right" Content="骨架" Click="RefreshClick" ToolTip="叠加角色实际的眼、嘴、头颈支点和肩线，不写入快照"/>
+                        <CheckBox x:Name="ShowPose" DockPanel.Dock="Right" Content="姿态图" IsChecked="True" Click="RefreshClick"/>
+                        <TextBlock x:Name="PoseName" DockPanel.Dock="Right" Foreground="#16766B" VerticalAlignment="Center" Margin="4,0,10,0"/>
+                        <TextBlock x:Name="Character" FontSize="15" FontWeight="SemiBold" Text="示例角色" TextTrimming="CharacterEllipsis"/>
+                    </DockPanel>
+                    <DockPanel x:Name="PosePanel" DockPanel.Dock="Bottom" Background="#0E2130" LastChildFill="True">
+                        <local:PoseView x:Name="Monitor" Width="196" Height="96" ClipToBounds="True" Margin="0,3"
+                            ToolTip="驱动线框显示眉形、视线、眼睑、唇形和肩颈。青色准星表示转头与俯仰，橙色横标表示侧倾。"/>
+                        <Border BorderBrush="#31566B" BorderThickness="1,0,0,0" Margin="0,10,4,10" Padding="12,0,0,0">
+                            <StackPanel VerticalAlignment="Center" TextElement.Foreground="#C5EBFF" TextElement.FontSize="12">
+                                <TextBlock x:Name="Numbers" FontWeight="SemiBold" Foreground="#58E4DC"/>
+                                <TextBlock x:Name="BrowsText" Margin="0,5,0,0"/>
+                                <TextBlock x:Name="EyesText" Margin="0,4"/>
+                                <TextBlock x:Name="LipsText"/>
+                            </StackPanel>
+                        </Border>
+                    </DockPanel>
+                    <local:ZoomPane x:Name="StageZoom" Background="#E6EEF1" LeftDrag="True">
+                        <local:AvatarView x:Name="Stage"/>
+                    </local:ZoomPane>
+                </DockPanel>
+            </Border>
+        </Grid>
+    </DockPanel>
+</Window>
