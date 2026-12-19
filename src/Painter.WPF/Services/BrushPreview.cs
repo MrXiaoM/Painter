@@ -4,16 +4,17 @@ using System.Windows.Media.Imaging;
 
 namespace Painter;
 
-sealed class BrushPreview(Tip tip) : INotifyPropertyChanged
+sealed class BrushPreview(Tip tip, bool inProject = false) : INotifyPropertyChanged
 {
     BitmapSource? preview;
     public Tip Tip => tip;
+    public bool InProject => inProject;
     public string Name => tip.Name;
+    public string Label => inProject ? $"项目 · {Name}" : Name;
     public BitmapSource Preview => preview ??= Draw(tip);
-    public string Description => $"{Name}    {tip.Size:0.##} px    硬度 {tip.Hardness:P0}    流量 {tip.Flow:P0}    不透明度 {tip.Opacity:P0}";
+    public BitmapSource Swatch => tip.Swatch().ToBitmap();
+    public string Description => $"{Label}    {tip.Size:0.##} px    硬度 {tip.Hardness:P0}    流量 {tip.Flow:P0}    不透明度 {tip.Opacity:P0}";
     public event PropertyChangedEventHandler? PropertyChanged;
-
-    public BrushPreview Copy() => new(tip) { preview = preview };
 
     public void Replace(Tip value)
     {

@@ -182,7 +182,7 @@
                             <StackPanel Orientation="Horizontal" ToolTip="{Binding Description}">
                                 <Image Width="106" Height="26" Source="{Binding Preview}" Stretch="Uniform"
                                        RenderOptions.BitmapScalingMode="HighQuality"/>
-                                <TextBlock Width="90" Text="{Binding Name}" VerticalAlignment="Center"
+                                <TextBlock Width="90" Text="{Binding Label}" VerticalAlignment="Center"
                                            TextTrimming="CharacterEllipsis" Margin="8,0,0,0"/>
                             </StackPanel>
                         </DataTemplate>
@@ -191,7 +191,7 @@
                 <TextBlock Margin="4,7" Text="{Binding ElementName=Diameter,Path=Value,StringFormat=直径   {0:F0} px}"/>
                 <Slider x:Name="Diameter" Minimum="1" Maximum="300"/>
                 <TextBlock Margin="4,7" Text="{Binding ElementName=Alpha,Path=Value,StringFormat=不透明度   {0:P0}}"/>
-                <Slider x:Name="Alpha" Minimum="0.01" Maximum="1" SmallChange="0.01"/>
+                <Slider x:Name="Alpha" Minimum="0.001" Maximum="1" SmallChange="0.01"/>
                 <TextBlock Style="{StaticResource Caption}" Text="颜色"/>
                 <DockPanel>
                     <Border x:Name="Swatch" Width="54" Margin="3" CornerRadius="5"/>

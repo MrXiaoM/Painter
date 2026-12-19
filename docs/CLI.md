@@ -34,9 +34,25 @@ dotnet out/Painter/Painter.CLI.dll render "练习.paintjson" "练习.png"
 dotnet out/Painter/Painter.CLI.dll render "练习.paintjson" "透明.png" --transparent
 ```
 
-无参数时 CLI 显示帮助。`info` 返回 JSON，包含画幅、图层状态、实际层序、操作数 `count` 和 `phases`、`tags` 计数。
+无参数时 CLI 显示帮助。`info` 返回 JSON，包含画幅、图层状态、实际层序、项目笔刷 `Brushes`、操作数 `count` 和 `phases`、`tags` 计数。
 
 只有 Windows 画室支持 `open`。在仓库根目录用 `cmd` 运行 `out\Painter\Painter.exe open "练习.paintjson"` 可打开项目，不带参数则启动空画室。
+
+## 先试笔，再用同一支笔续画
+
+先写一份独立的 `试笔.paintjson`，`Marks` 留空，`Brushes` 放参考图需要的配方。示例针对根部较实、末端细长的线：
+
+```json
+{"Width":320,"Height":192,"Marks":[],"Brushes":[{"Name":"发束细线","Size":8,"Hardness":0.94,"Spacing":0.08,"Flow":1,"Opacity":0.96,"MinSize":0.04,"PressureCurve":1.3,"PressureOpacity":0.15,"Taper":0.28}]}
+```
+
+```sh
+dotnet out/Painter/Painter.CLI.dll swatch 试笔.paintjson 发束细线 样张.png
+```
+
+`swatch` 只读取项目笔刷，不查本机库，不改变画稿。输出为 420 × 180 像素：上排是 0.1 → 1 → 0.1 的压力弧线，下排为满压的一笔与分两笔叠色。实际直径较大时笔触可能交叠、出框，可用独立大画布 `render` 试真实色彩和笔迹。对照目标细节，不合适就改配方、重新生成并目视确认。
+
+选定后把配方保留在正式项目的 `Brushes` 数组里。用 `brush = next(b for b in project["Brushes"] if b["Name"] == "发束细线")` 取回，写笔时用 `mark["Brush"] = brush.copy()` 固定当时的参数。修改项目预设不会追溯改画已经落下的笔。
 
 ## 导出绘画视频
 
@@ -101,15 +117,15 @@ steps, review = here / "steps", here / "review"
 for folder in (steps, review):
     folder.mkdir(exist_ok=True)
 
-brush = dict(Name="尖锋勾线", Size=8, Hardness=0.94, Spacing=0.08,
-             Flow=1, Opacity=0.96, Grain=0, Taper=0.42)
+brush = dict(Name="发束细线", Size=8, Hardness=0.94, Spacing=0.08, Flow=1,
+             Opacity=0.96, MinSize=0.04, PressureCurve=1.3, PressureOpacity=0.15, Taper=0.28)
 points = [dict(X=x, Y=64 + (x - 160)**2 / 300, Pressure=1)
           for x in range(40, 281, 8)]
 mark = dict(Tool="stroke", Layer=1, Phase="净线", Tag="弧线",
-            Brush=brush, Color=0x334155, Points=points)
+            Brush=brush.copy(), Color=0x334155, Points=points)
 step = "001"
 project = dict(Width=320, Height=192, Names=["底色", "净线"],
-               Hidden=[], InkLayers=[1], Marks=[mark])
+               Hidden=[], InkLayers=[1], Brushes=[brush], Marks=[mark])
 
 file = steps / f"{step}.paintjson"
 with file.open("x", encoding="utf-8") as stream:
@@ -164,6 +180,7 @@ UTF-8，字段区分大小写。实时会话另用 `Agent.md` 的格式。
 |`LayerOrder`|从底到顶的层号数组，不重复。省略时按层号递增，未列出的新层按号追加。移动不改笔序。|
 |`BackgroundLayer`|承载内置白纸的层号，旧项目默认 0。设为 `null` 时没有白纸。|
 |`Opacities`|按层号设置不透明度，例如 `{"2":0.5}`。范围 0～1，未指定为 1。|
+|`Brushes`|可选，最多 128 支项目预设，每项是完整的 `Brush`。名称 1～64 字符，无首尾空白，不区分大小写去重。同名时项目优先，不覆盖本机。旧画稿缺此字段时按空列表读取。|
 |`Marks`|按回放顺序保存。每笔指定 `Layer`，可加 `Phase`、`Tag`。|
 |`Tool`|`stroke` 画线、`erase` 擦除、`block` 铺块、`fill` 本层填充、`clear` 清空本层。|
 |`Points`|画布内像素 `X`、`Y`，`Pressure` 为 `(0,1]`。铺块至少 3 点，清空也传一个点。|
@@ -171,6 +188,11 @@ UTF-8，字段区分大小写。实时会话另用 `Agent.md` 的格式。
 |`Brush`|每笔保存参数，不靠名称重新查表。`Size` 直径 1～300，`Spacing` 间距 0.04～2，`Flow` 与 `Opacity` 为 `(0,1]`，`Hardness` 与 `Grain` 为 0～1，`Taper` 收锋 0～0.5。|
 |`Brush.Shape`|`round` 圆形、`square` 方形、`diamond` 菱形、`bristle` 毛刷、`spray` 喷点。默认 `round`。|
 |`Brush.Aspect`、`Brush.Rotation`|短轴与长轴之比 0.1～1，顺时针旋转角度。默认 1 和 0。|
+|`Brush.MinSize`|最小直径相对 `Size` 的比例 0～1，默认 0；设为 1 时直径不随压力变化。|
+|`Brush.PressureCurve`|压力指数 0.25～4，默认 1。大于 1 时轻压更细，小于 1 时更易压粗。|
+|`Brush.PressureFlow`、`Brush.PressureOpacity`|流量、整笔不透明度分别受压力影响的程度，0～1，默认均为 0。0 表示固定，1 表示完全跟随。|
+
+`stroke` 和 `erase` 对每个印迹使用 `q = 压力 ** PressureCurve`。直径因子为 `MinSize + (1-MinSize) * q`，间距随实际直径变化；流量和不透明度分别乘以 `1 - 对应强度 * (1-q)`。收锋先调制输入压力。旧画稿省略新参数时仍是线性变径、固定流量和不透明度；填充与铺块不使用压感。
 
 ## 从检查点续画
 

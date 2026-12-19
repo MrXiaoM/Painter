@@ -69,10 +69,76 @@ def command_for(program):
     return ['dotnet', program]
 
 
+def verify_brushes(command, folder):
+    source = folder / '项目笔刷.paintjson'
+    image = folder / '试笔.png'
+    brush = dict(Name='Ink', Size=16, Hardness=1, Spacing=0.12, Flow=1, Opacity=1)
+    dot = dict(Tool='stroke', Layer=1, Color=0x192334, Brush=brush,
+               Points=[dict(X=24, Y=24, Pressure=0.5)])
+    book = dict(Width=48, Height=48, Hidden=[0], Marks=[dot])
+
+    def run(*args, fail=False):
+        source.write_text(json.dumps(book), encoding='utf-8')
+        original = source.read_bytes()
+        process = subprocess.run([*command, args[0], source, *args[1:]], capture_output=True, timeout=30)
+        assert process.returncode == int(fail), (args, process.stderr)
+        assert original == source.read_bytes()
+        return process.stdout
+
+    def render(**changes):
+        dot['Brush'] = dict(brush, **changes)
+        run('render', image)
+        return read_png(image)[1]
+
+    # 未提供新字段的旧稿，直径随压力线性变化。预设与历史笔迹同名也不能改写笔迹。
+    assert json.loads(run('info'))['Brushes'] == []
+    assert render()(27, 24)[3] == 255
+    original = image.read_bytes()
+    preset = dict(brush, MinSize=0.35, PressureCurve=1.6, PressureFlow=0.4, PressureOpacity=0.7)
+    book['Brushes'] = [preset]
+    saved = json.loads(run('info'))['Brushes'][0]
+    assert all(saved[key] == value for key, value in preset.items())
+    render(MinSize=0, PressureCurve=1, PressureFlow=0, PressureOpacity=0)
+    assert image.read_bytes() == original
+    assert render(PressureCurve=2)(27, 24)[3] == 0
+    assert render(MinSize=1)(30, 24)[3] == 255
+    assert render(PressureFlow=1)(24, 24)[3] == 128
+    assert render(PressureOpacity=1)(24, 24)[3] == 128
+    assert render(PressureFlow=1, PressureOpacity=1)(24, 24)[3] == 64
+    # 单笔多次印迹会继续积色，但不能超过当前压力下的不透明度上限。
+    dot['Points'].append(dict(X=36, Y=24, Pressure=0.5))
+    assert render(PressureFlow=1)(30, 24)[3] > 128
+    assert render(PressureOpacity=1)(30, 24)[3] == 128
+    dot['Points'].pop()
+    dot['Brush'] = saved
+    run('render', image)
+    resumed = image.read_bytes()
+    assert resumed != original
+    book['Brushes'] = [brush]
+    run('render', image)
+    assert image.read_bytes() == resumed
+
+    book['Marks'] = []
+    book['Brushes'] = [dict(preset, Opacity=0.5)]
+    run('swatch', 'ink', image)
+    size, pixel = read_png(image)
+    assert size == (420, 180) and pixel(300, 135)[0] < pixel(100, 135)[0] < 255
+    preview = image.read_bytes()
+    run('swatch', '未知', image, fail=True)
+    run('swatch', 'Ink', source, fail=True)
+    for invalid in ([brush, dict(brush, Name='ink')], [dict(brush, Name=' ')], [None],
+                    [dict(brush, PressureCurve=0)], [dict(brush, MinSize=1.1)],
+                    [dict(brush, PressureFlow=-1)], [dict(brush, PressureOpacity=2)]):
+        book['Brushes'] = invalid
+        run('render', image, fail=True)
+    assert image.read_bytes() == preview
+    return preview, resumed
+
+
 def verify(program, folder):
     command = command_for(program)
     usage = subprocess.check_output([*command, '--help'], encoding='utf-8')
-    assert all(f' {name} ' in usage for name in ('info', 'render', 'video'))
+    assert all(f' {name} ' in usage for name in ('info', 'render', 'video', 'swatch'))
     if program.suffix.lower() == '.dll':
         assert usage.startswith('dotnet ') and program.name in usage and '[open ' not in usage
 
@@ -118,8 +184,9 @@ def verify(program, folder):
     assert pixel(0, 0) == (255, 255, 255, 255)
     render('--transparent')
     assert target.read_bytes() == expected
-    print(f'{program.name}：帮助、透明合成、白色保留、层序、单层、截断、裁切高亮、PNG 校验和覆盖保护通过')
-    return info, expected, proof.read_bytes()
+    brushes = verify_brushes(command, folder)
+    print(f'{program.name}：导出、裁切高亮、PNG、旧稿兼容、项目笔刷、压感、试笔与覆盖保护通过')
+    return info, expected, proof.read_bytes(), brushes
 
 
 def main():

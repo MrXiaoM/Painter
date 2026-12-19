@@ -8,24 +8,39 @@
                       AutomationProperties.Name="编辑笔刷" SelectionChanged="SelectTip"/>
         </DockPanel>
         <DockPanel Margin="0,0,0,4">
+            <Button DockPanel.Dock="Right" x:Name="Remove" Click="RemoveFromProject" Content="从项目移除"/>
+            <Button DockPanel.Dock="Right" Click="CopyToProject" Content="复制到项目"/>
+            <TextBox x:Name="NewName" MaxLength="64" AutomationProperties.Name="新项目笔刷名称"
+                     ToolTip="项目内名称；同名的本机笔刷只在当前项目中被替代"/>
+        </DockPanel>
+        <TextBlock x:Name="Scope" Margin="0,2,0,10" TextWrapping="Wrap"/>
+        <DockPanel Margin="0,0,0,4">
             <TextBlock Text="笔尖形状" Width="82" VerticalAlignment="Center"/>
             <ComboBox x:Name="Shape" Width="116" HorizontalAlignment="Left" AutomationProperties.Name="笔尖形状"/>
         </DockPanel>
         <ItemsControl x:Name="Controls">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate><UniformGrid Columns="2"/></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
                 <DataTemplate>
-                    <DockPanel Margin="0,4">
-                        <TextBlock Text="{Binding Label}" Width="82" VerticalAlignment="Center"/>
-                        <TextBlock DockPanel.Dock="Right" Text="{Binding ElementName=Amount,Path=Value,StringFormat={}{0:0.###}}"
-                                   Width="56" VerticalAlignment="Center" TextAlignment="Right"/>
+                    <StackPanel Margin="0,3,12,0">
+                        <DockPanel>
+                            <TextBlock Text="{Binding Label}"/>
+                            <TextBlock Text="{Binding ElementName=Amount,Path=Value,StringFormat={}{0:0.###}}" TextAlignment="Right"/>
+                        </DockPanel>
                         <Slider x:Name="Amount" Minimum="{Binding Min}" Maximum="{Binding Max}"
                                 TickFrequency="{Binding Tick}" IsSnapToTickEnabled="True"
                                 AutomationProperties.Name="{Binding Label}" Value="{Binding Value, Mode=TwoWay}"/>
-                    </DockPanel>
+                    </StackPanel>
                 </DataTemplate>
             </ItemsControl.ItemTemplate>
         </ItemsControl>
-        <Image Source="{Binding ElementName=BrushesBox,Path=SelectedItem.Preview}" Height="52" Width="212"
-               HorizontalAlignment="Center" Margin="0,6,0,0" RenderOptions.BitmapScalingMode="HighQuality"/>
+        <TextBlock Margin="0,8,0,4" Text="试笔 · 上：轻 → 重 → 轻　下：一笔 / 叠两笔"/>
+        <Border BorderBrush="Gray" BorderThickness="1" HorizontalAlignment="Center">
+            <Image Source="{Binding ElementName=BrushesBox,Path=SelectedItem.Swatch}" Width="420" Height="180"
+                   AutomationProperties.Name="压感与叠色试笔" RenderOptions.BitmapScalingMode="HighQuality"/>
+        </Border>
+        <TextBlock Margin="0,4,0,0" TextWrapping="Wrap" Text="按实际直径模拟，宽笔可能超出试笔框。曲线大于 1 时轻压更细，压感流量和压感不透明度为 0 时不随压力变化。"/>
     </StackPanel>
 </UserControl>

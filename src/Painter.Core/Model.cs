@@ -6,14 +6,21 @@ namespace Painter;
 
 public sealed partial record Tip(
     string Name, double Size, double Hardness, double Spacing, double Flow, double Opacity,
-    double Grain = 0, double Taper = 0, string Shape = "round", double Aspect = 1, double Rotation = 0)
+    double Grain = 0, double Taper = 0, string Shape = "round", double Aspect = 1, double Rotation = 0,
+    double MinSize = 0, double PressureCurve = 1, double PressureFlow = 0, double PressureOpacity = 0)
 {
+    internal double Response(double pressure) => PressureCurve == 1 ? pressure : Math.Pow(pressure, PressureCurve);
+    internal double SizeFactor(double response) => MinSize + (1 - MinSize) * response;
 
     public void Check()
     {
         if (!double.IsFinite(Size) || !double.IsFinite(Hardness) || !double.IsFinite(Spacing) ||
             !double.IsFinite(Flow) || !double.IsFinite(Opacity) || !double.IsFinite(Grain) ||
             !double.IsFinite(Taper) || !double.IsFinite(Aspect) || !double.IsFinite(Rotation) ||
+            !double.IsFinite(MinSize) || !double.IsFinite(PressureCurve) ||
+            !double.IsFinite(PressureFlow) || !double.IsFinite(PressureOpacity) ||
+            MinSize is < 0 or > 1 || PressureCurve is < .25 or > 4 ||
+            PressureFlow is < 0 or > 1 || PressureOpacity is < 0 or > 1 ||
             string.IsNullOrWhiteSpace(Name) || Size is < 1 or > 300 || Hardness is < 0 or > 1 ||
             Spacing is < .04 or > 2 || Flow is <= 0 or > 1 || Opacity is <= 0 or > 1 ||
             Grain is < 0 or > 1 || Taper is < 0 or > .5 || Aspect is < .1 or > 1 ||

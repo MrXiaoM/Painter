@@ -9,12 +9,12 @@ namespace Painter.Views;
 public partial class SettingsDialog : Window
 {
     readonly BrushPreview[] draft;
-    readonly Action<Settings, WheelSettings, Tip[]> apply;
+    readonly Action<Settings, WheelSettings, Tip[], Tip[]> apply;
     bool updating;
     WheelSettings Choice => new((string)ZoomKey.SelectedItem, (string)PanKey.SelectedItem);
 
-    internal SettingsDialog(Settings settings, WheelSettings wheel, BrushPreview[] brushes,
-        int activeBrush, DataTemplate template, Action<Settings, WheelSettings, Tip[]> apply)
+    internal SettingsDialog(Settings settings, WheelSettings wheel, Tip[] local, List<Tip> embedded,
+        BrushPreview activeBrush, DataTemplate template, Action<Settings, WheelSettings, Tip[], Tip[]> apply)
     {
         InitializeComponent();
         this.apply = apply;
@@ -39,13 +39,13 @@ public partial class SettingsDialog : Window
         Finger.IsChecked = settings.Finger;
         Pressure.IsChecked = settings.Pressure;
 
-        draft = brushes.Select(b => b.Copy()).ToArray();
+        draft = local.Select(t => new BrushPreview(t)).ToArray();
         DefaultBrush.ItemTemplate = template;
         DefaultBrush.ItemsSource = draft;
         DefaultBrush.SelectedIndex = settings.Preset;
         RememberBrush.IsChecked = settings.RememberBrush;
         DefaultColor.Text = settings.Color;
-        Editor.Initialize(draft, activeBrush, template);
+        Editor.Initialize(draft, embedded, activeBrush, template);
         DefaultSpeed.ItemsSource = Settings.Speeds;
         DefaultSpeed.SelectedIndex = settings.SpeedIndex;
         FFmpegPath.Text = VideoSettings.Read().FFmpegPath;
@@ -160,7 +160,7 @@ public partial class SettingsDialog : Window
                 RememberBrush: RememberBrush.IsChecked == true);
             var video = new VideoSettings(FFmpegPath.Text.Trim().Trim('"'));
             Store.Save(Path.Combine(Store.Root, VideoSettings.FileName), video);
-            apply(settings, Choice, draft.Select(b => b.Tip).ToArray());
+            apply(settings, Choice, draft.Select(b => b.Tip).ToArray(), Editor.ProjectBrushes);
             if (sender == Accept)
             {
                 DialogResult = true;

@@ -10,8 +10,8 @@ namespace Painter.Views;
 
 public partial class Studio : Window
 {
-    readonly Tip[] tips = BrushPreview.Load();
-    readonly BrushPreview[] previews;
+    Tip[] localBrushes = BrushPreview.Load();
+    Tip[] tips = [];
     readonly Stack<Mark> redo = new();
     Settings settings;
     Project project = null!;
@@ -28,7 +28,7 @@ public partial class Studio : Window
         InitializeComponent();
         var layerMenu = (ContextMenu)Resources["LayerMenu"];
         layerMenu.AddHandler(MenuItem.ClickEvent, new RoutedEventHandler(MenuAction));
-        settings = Settings.Load(tips.Length);
+        settings = Settings.Load(localBrushes.Length);
         var bindings = Store.Load("keys.json", WheelSettings.Windows);
         wheel = bindings.Valid ? bindings : WheelSettings.Windows;
         InstallDocuments();
@@ -37,9 +37,6 @@ public partial class Studio : Window
             Paper.Cursor = Tool.SelectedIndex == PreviewTool ? Cursors.Hand : Cursors.Cross;
             Paper.Focus();
         };
-        previews = tips.Select(t => new BrushPreview(t)).ToArray();
-        Preset.ItemsSource = previews;
-        Preset.SelectedIndex = settings.Preset;
         Speed.ItemsSource = Settings.Speeds;
         Speed.SelectedIndex = settings.SpeedIndex;
         Hex.Text = settings.Color;
@@ -83,40 +80,51 @@ public partial class Studio : Window
         }
     }
 
+    void RefreshBrushes(string? preferred = null)
+    {
+        tips = project.AvailableBrushes(localBrushes);
+        Preset.ItemsSource = tips.Select((t, i) => new BrushPreview(t, i < project.Brushes.Count)).ToArray();
+        string name = preferred ?? project.Brushes.FirstOrDefault()?.Name ?? localBrushes[settings.Preset].Name;
+        Preset.SelectedIndex = Math.Max(0, Array.FindIndex(tips, t => string.Equals(t.Name, name, StringComparison.OrdinalIgnoreCase)));
+    }
+
     Settings CurrentSettings() => settings with
     {
         Width = settings.RememberCanvas ? sheet.Width : settings.Width,
         Height = settings.RememberCanvas ? sheet.Height : settings.Height,
-        Preset = settings.RememberBrush ? Preset.SelectedIndex : settings.Preset,
+        // 本机的启动索引只引用本机列表，不把项目专用的笔刷带到下一张画。
+        Preset = settings.RememberBrush && Preset.SelectedItem is BrushPreview { InProject: false } item
+            ? Array.IndexOf(localBrushes, item.Tip) : settings.Preset,
         Color = settings.RememberBrush ? $"#{rgb:X6}" : settings.Color
     };
 
-    void ApplySettings(Settings value, WheelSettings keys, Tip[] updated)
+    void ApplySettings(Settings value, WheelSettings keys, Tip[] updated, Tip[] embedded)
     {
         var before = CurrentSettings();
         bool changeBrush = before.Preset != value.Preset;
-        bool editActive = updated[Preset.SelectedIndex] != tips[Preset.SelectedIndex];
-        if (!tips.SequenceEqual(updated))
+        bool localChanged = !localBrushes.SequenceEqual(updated);
+        bool projectChanged = !project.Brushes.SequenceEqual(embedded);
+        Project.CheckBrushes(embedded);
+        if (localChanged)
         {
             Store.Save(Path.Combine(Store.Root, "brushes.json"), updated);
-            for (int i = 0; i < tips.Length; i++)
-            {
-                tips[i] = updated[i];
-                previews[i].Replace(tips[i]);
-            }
         }
         Store.Save(Path.Combine(Store.Root, "keys.json"), keys);
         value.Save();
         settings = value;
         wheel = keys;
         PaperBackdrop.Background = Display.Checker(value.CheckerSize);
-        if (changeBrush)
+        if (projectChanged)
         {
-            Preset.SelectedIndex = value.Preset;
+            project.Brushes.Clear();
+            project.Brushes.AddRange(embedded);
+            dirty = true;
+            Stats();
         }
-        else if (editActive)
+        if (localChanged || projectChanged || changeBrush)
         {
-            UsePreset();
+            localBrushes = updated;
+            RefreshBrushes(changeBrush ? updated[value.Preset].Name : tips[Preset.SelectedIndex].Name);
         }
         if (value.Color != before.Color)
         {
@@ -132,6 +140,7 @@ public partial class Studio : Window
     {
         sheet = ready ?? Surface.Render(value);
         project = value;
+        RefreshBrushes();
         Tool.SelectedIndex = PreviewTool;
         MarkTag.Clear();
         MarkPhase.Clear();

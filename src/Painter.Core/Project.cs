@@ -5,6 +5,32 @@ namespace Painter;
 public sealed record Project(int Width, int Height, List<Mark> Marks)
 {
     public const int LayerLimit = 48;
+    public const int BrushLimit = 128;
+
+    // 只供续画选笔。回放始终用 Mark.Brush 里的快照，不能按名称重新解析旧笔迹。
+    public List<Tip> Brushes { get; init; } = [];
+
+    public Tip[] AvailableBrushes(IEnumerable<Tip> local) =>
+        Brushes.Concat(local).DistinctBy(t => t.Name, StringComparer.OrdinalIgnoreCase).ToArray();
+
+    public static void CheckBrushes(IReadOnlyCollection<Tip> brushes)
+    {
+        if (brushes == null || brushes.Count > BrushLimit)
+        {
+            throw new InvalidDataException($"项目笔刷必须为数组，最多 {BrushLimit} 支");
+        }
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var brush in brushes)
+        {
+            if (brush == null || string.IsNullOrWhiteSpace(brush.Name) || brush.Name.Length > 64 ||
+                brush.Name != brush.Name.Trim() || !names.Add(brush.Name))
+            {
+                throw new InvalidDataException("项目笔刷名称须为 1～64 个字符，首尾不能有空格，不能重名");
+            }
+            brush.Check();
+        }
+    }
+
     public List<string> Names { get; init; } = ["背景", "主体", "细节"];
     public HashSet<int> InkLayers { get; init; } = [];
     public HashSet<int> Hidden { get; init; } = [];
@@ -22,6 +48,7 @@ public sealed record Project(int Width, int Height, List<Mark> Marks)
 
     public void Validate()
     {
+        CheckBrushes(Brushes);
         if (Width is < 32 or > 4096 || Height is < 32 or > 4096)
         {
             throw new InvalidDataException("画布宽高范围 32～4096");

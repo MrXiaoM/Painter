@@ -5,7 +5,8 @@ public sealed partial class Surface
     double nextStamp;
     uint stampIndex;
 
-    static double StampStep(Tip tip, double pressure) => Math.Max(.18, tip.Size * tip.Spacing * pressure);
+    static double StampStep(Tip tip, double pressure) =>
+        Math.Max(.18, tip.Size * tip.Spacing * tip.SizeFactor(tip.Response(pressure)));
 
     // 纹理只依赖笔尖局部坐标和当前笔内的印迹序号，不受撤销、分层导出或回放速度影响。
     static double Noise(int x, int y, uint seed)
@@ -19,7 +20,10 @@ public sealed partial class Surface
     void Dab(Mark mark, Dot p)
     {
         var tip = mark.Brush;
-        double r = Math.Max(.08, tip.Size * p.Pressure / 2);
+        double pressure = tip.Response(p.Pressure);
+        double r = Math.Max(.08, tip.Size * tip.SizeFactor(pressure) / 2);
+        double flow = tip.Flow * (1 - tip.PressureFlow * (1 - pressure));
+        double ceiling = 1 - tip.PressureOpacity * (1 - pressure);
         double minor = r * tip.Aspect;
         bool circular = tip.Shape == "round" && tip.Aspect == 1;
         var (sin, cos) = circular ? (0d, 1d) : Math.SinCos(tip.Rotation % 360 * Math.PI / 180);
@@ -101,9 +105,9 @@ public sealed partial class Surface
                         initialContribution[i] = (byte)(contributions![mark.Layer]?[i] ?? 0);
                     }
                 }
-                // 实墨取印迹并集；低流量软笔逐次积色，边缘用亚像素覆盖率封顶。
-                double accumulated = coverage[i] + (1 - coverage[i]) * tip.Flow * mask;
-                double limit = tip.Flow == 1 ? mask : Math.Min(1, edge);
+                // 流量控制单次积色，压感不透明度限制这一印能达到的覆盖率。回扫减压不会冲淡已落的墨。
+                double accumulated = coverage[i] + (ceiling - coverage[i]) * flow * mask;
+                double limit = ceiling * (flow == 1 ? mask : Math.Min(1, edge));
                 coverage[i] = Math.Max(coverage[i], (float)Math.Min(limit, accumulated));
                 uint grain = unchecked((uint)i * 2654435761u);
                 double opacity = tip.Opacity * coverage[i] * (1 - tip.Grain * (grain >> 16) / 65535d);

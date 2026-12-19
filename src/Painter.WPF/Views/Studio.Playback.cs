@@ -29,8 +29,9 @@ public partial class Studio
         {
             if (command == "启动 Agent")
             {
-                Artist agent = new(new Observation((BitmapSource)Sample.Source), sheet, tips, project);
+                Artist agent = new(new Observation((BitmapSource)Sample.Source), sheet, localBrushes, project);
                 int originalCount = project.Names.Count;
+                var originalBrushes = project.Brushes.ToArray();
                 try
                 {
                     agent.Start();
@@ -44,6 +45,11 @@ public partial class Studio
                 finally
                 {
                     dirty |= originalCount != project.Names.Count;
+                    if (!originalBrushes.SequenceEqual(project.Brushes))
+                    {
+                        dirty = true;
+                        RefreshBrushes(tips[Preset.SelectedIndex].Name);
+                    }
                     UpdateLayers(ActiveLayer);
                     if (Directory.Exists(agent.Folder))
                     {

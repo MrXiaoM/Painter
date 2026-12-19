@@ -47,8 +47,8 @@ public partial class Studio
                     Paper.Focus();
                     break;
                 case "设置":
-                    new SettingsDialog(CurrentSettings(), wheel, previews, Preset.SelectedIndex,
-                        Preset.ItemTemplate, ApplySettings) { Owner = this }.ShowDialog();
+                    new SettingsDialog(CurrentSettings(), wheel, localBrushes, project.Brushes,
+                        (BrushPreview)Preset.SelectedItem, Preset.ItemTemplate, ApplySettings) { Owner = this }.ShowDialog();
                     break;
                 case "高亮检查":
                     new InspectionDialog(project, sheet.Bitmap(), wheel, settings.CheckerSize) { Owner = this }.ShowDialog();

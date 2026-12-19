@@ -25,6 +25,7 @@ public static class CommandLine
                     }
                     Console.WriteLine($"""
                         {name} info 项目
+                        {name} swatch 项目 项目笔刷名 试笔.png
                         {name} render 项目 输出.png [--transparent] [--until 笔数] [--layer 编号]
                             [--crop x y 宽 高] [--width 宽度] [--highlight tag|phase|layer 值 对照.png]
                         {name} video 项目 输出.mp4|输出.webm [--speed 0.25～8] [--ffmpeg 路径]
@@ -36,13 +37,21 @@ public static class CommandLine
                     p.Validate();
                     Console.WriteLine(JsonSerializer.Serialize(new
                     {
-                        p.Width, p.Height, p.Names, p.Hidden, p.InkLayers, p.BackgroundLayer, p.Opacities,
+                        p.Width, p.Height, p.Names, p.Hidden, p.InkLayers, p.BackgroundLayer, p.Opacities, p.Brushes,
                         LayerOrder = p.TopFirst.Reverse().ToArray(),
                         count = p.Marks.Count,
                         phases = p.Marks.GroupBy(m => m.Phase ?? "").ToDictionary(g => g.Key, g => g.Count()),
                         tags = p.Marks.Where(m => !string.IsNullOrWhiteSpace(m.Tag))
                             .GroupBy(m => m.Tag).ToDictionary(g => g.Key, g => g.Count())
                     }));
+                    return 0;
+                case ["swatch", var source, var brushName, var destination]:
+                    CheckOutputs(source, destination);
+                    var book = Store.Read<Project>(source);
+                    book.Validate();
+                    var brush = book.Brushes.FirstOrDefault(t => string.Equals(t.Name, brushName, StringComparison.OrdinalIgnoreCase))
+                        ?? throw new InvalidDataException("未找到该项目笔刷");
+                    brush.Swatch().Export(destination);
                     return 0;
                 case ["render" or "video", var input, var output, .. var options]:
                     Export(args[0], input, output, options, token);
@@ -75,6 +84,24 @@ public static class CommandLine
     }
 
     public static bool IsWindowCommand(string[] args) => args is [] or ["open", _];
+
+    static void CheckOutputs(string input, string output, string? pair = null, bool video = false)
+    {
+        var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { Path.GetFullPath(input) };
+        foreach (string? path in new[] { output, pair })
+        {
+            if (path == null)
+            {
+                continue;
+            }
+            string full = Path.GetFullPath(path);
+            if (!paths.Add(full) || !Directory.Exists(Path.GetDirectoryName(full)) ||
+                !video && !full.EndsWith(".png", StringComparison.OrdinalIgnoreCase))
+            {
+                throw new ArgumentException("请在已有目录中指定独立的输出路径，图片使用 PNG");
+            }
+        }
+    }
 
     static void Export(string command, string input, string output, string[] options, CancellationToken token)
     {
@@ -123,20 +150,7 @@ public static class CommandLine
                     throw new ArgumentException($"{command} 不支持该选项或重复检查：{option}");
             }
         }
-        var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { Path.GetFullPath(input) };
-        foreach (string? path in new[] { output, pair })
-        {
-            if (path == null)
-            {
-                continue;
-            }
-            string full = Path.GetFullPath(path);
-            if (!paths.Add(full) || !Directory.Exists(Path.GetDirectoryName(full)) ||
-                !video && !full.EndsWith(".png", StringComparison.OrdinalIgnoreCase))
-            {
-                throw new ArgumentException("请在已有目录中指定独立的输出路径，图片使用 PNG");
-            }
-        }
+        CheckOutputs(input, output, pair, video);
         var project = Store.Read<Project>(input);
         project.Validate();
         if (video)
